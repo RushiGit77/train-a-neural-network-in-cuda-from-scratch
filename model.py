@@ -23,8 +23,54 @@ int report_cuda_error(cudaError_t err, const char* what) {
     // "CUDA error in <what>: <cudaGetErrorString(err)>" to stderr and return 1
 }
 
-# Step 2 - device_upload (not yet solved)
-# TODO: implement
+# Step 2 - device_upload
+#include <cuda_runtime.h>
+
+float* device_upload(const float* host, int n) {
+    // TODO: cudaMalloc n floats, cudaMemcpy host -> device, return the device pointer
+    float *din ;
+    cudaError_t err = cudaMalloc(&din,n*sizeof(float));
+    if(report_cuda_error(err , "device_upload: cudaMalloc") == 1){
+        return nullptr;
+    }
+    err = cudaMemcpy(din, host, n*sizeof(float),cudaMemcpyHostToDevice);
+    if(report_cuda_error(err , "device_upload: cudaMemcpy") == 1){
+        cudaFree(din);
+        return nullptr;
+    }
+    return din;
+}
+
+int* device_upload(const int* host, int n) {
+    // TODO: same for ints
+    int *din ;
+    cudaError_t err = cudaMalloc(&din,n*sizeof(int));
+    if(report_cuda_error(err , "device_upload(INT): cudaMalloc") == 1){
+        return nullptr;
+    }
+    err = cudaMemcpy(din, host, n*sizeof(int),cudaMemcpyHostToDevice);
+    if(report_cuda_error(err , "device_upload(INT): cudaMemcpy") == 1){
+        cudaFree(din);
+        return nullptr;
+    }
+    return din;
+}
+
+void device_download(float* host, const float* dev, int n) {
+    // TODO: cudaMemcpy device -> host
+    float *din ;
+    cudaError_t err = cudaMalloc(&din,n*sizeof(float));
+    if(report_cuda_error(err , "device_download: cudaMalloc") == 1){
+    }
+    err = cudaMemcpy(din,dev,n*sizeof(float),cudaMemcpyHostToDevice);
+    if(report_cuda_error(err , "device_download: cudaMemcpytoDevice") == 1){
+        cudaFree(din);
+    }
+    err =cudaMemcpy(host,din,n*sizeof(float),cudaMemcpyDeviceToHost);
+    if(report_cuda_error(err , "device_download: cudaMemcpytoHost") == 1){
+        cudaFree(din);
+    }
+}
 
 # Step 3 - make_spiral (not yet solved)
 # TODO: implement
