@@ -211,8 +211,50 @@ void launch_softmax_rows(const float* logits, float* probs, int rows, int cols) 
     softmax_rows_kernel<<<blocks,threads>>>(logits,probs,rows,cols);
 }
 
-# Step 8 - cross_entropy_kernel (not yet solved)
-# TODO: implement
+# Step 8 - cross_entropy_kernel
+#include <cmath>
+#include <cuda_runtime.h>
+
+__global__ void cross_entropy_kernel(const float* probs, const int* labels, int rows, int cols, float* total) {
+    // TODO: per-thread -log(max(p[label], 1e-12)), shared-memory tree sum of 256 values,
+    int id = blockDim.x*blockIdx.x + threadIdx.x;
+    __shared__ float arr[256];
+    // LOAD GLOBAL TO SHARED
+    if( id < rows){
+        arr[threadIdx.x]=-logf(fmaxf(probs[id * cols + labels[id]], 1e-12f));
+    }
+    else{
+        arr[threadIdx.x]=0;
+    }
+    __syncthreads();
+    // RRDUCTION USING STRIDE 
+    for(int s = blockDim.x/2;s > 0; s>>=1){
+        if(threadIdx.x < s){
+            arr[threadIdx.x] += arr[threadIdx.x + s];
+        }
+        __syncthreads();
+    }
+    // thread 0 atomicAdds the block sum into *total
+    if(threadIdx.x == 0){
+        atomicAdd(total,arr[0]);
+    }
+}
+
+float cross_entropy_loss(const float* probs, const int* labels, int rows, int cols) {
+    // TODO: zeroed device float, launch 256-thread blocks, copy back, free, return total / rows
+    float *out;
+    cudaMalloc(&out,sizeof(float));
+    float zero = 0.0f;
+    cudaMemcpy(out, &zero, sizeof(float), cudaMemcpyHostToDevice);
+    int threads = 256;
+    int n = rows;
+    int blocks = (n+256-1)/256;
+    cross_entropy_kernel<<<blocks,threads>>>(probs,labels,rows,cols,out);
+    float hout ;
+    cudaMemcpy(&hout,out,sizeof(float),cudaMemcpyDeviceToHost);
+    cudaFree(out);
+    return (hout/rows);
+}
 
 # Step 9 - init_mlp (not yet solved)
 # TODO: implement
