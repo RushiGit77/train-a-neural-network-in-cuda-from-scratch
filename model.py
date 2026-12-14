@@ -104,8 +104,41 @@ void make_spiral(float* X, int* y, int points_per_class, int classes, float nois
     // r = i / (points_per_class - 1), t = 4c + 4r + noise * normal, X = (r sin t, r cos t), y = c
 }
 
-# Step 4 - matmul_kernel (not yet solved)
-# TODO: implement
+# Step 4 - matmul_kernel
+#include <cuda_runtime.h>
+
+__global__ void matmul_kernel(const float* A, const float* B, float* C, int M, int N, int K) {
+    // TODO: col from x, row from y, guard, accumulate over k, store C[row * N + col]
+    int row = blockDim.y*blockIdx.y + threadIdx.y;
+    int col = blockDim.x*blockIdx.x + threadIdx.x;
+    if(row<M && col <N){
+        float sum = 0.0f;
+        for(int k = 0 ; k < K ; k++){
+            sum+=A[row*K+k]*B[k*N+col];;
+        }
+        C[row*N+col ]= sum;
+    }
+}
+
+void launch_matmul(const float* A, const float* B, float* C, int M, int N, int K) {
+    // TODO: 16 x 16 blocks, grid covering N columns (x) and M rows (y)
+    float *dA , *dB,*dC;
+    cudaMalloc(&dA,M*K*sizeof(float));
+    cudaMalloc(&dB,N*K*sizeof(float));
+    cudaMalloc(&dC,M*N*sizeof(float));
+
+    cudaMemcpy(dA,A,M*K*sizeof(float),cudaMemcpyHostToDevice);
+    cudaMemcpy(dB,B,N*K*sizeof(float),cudaMemcpyHostToDevice);
+    
+    dim3 blocks(16,16);
+    dim3 grid((N +15) / 16,(M + 15) /16);
+    matmul_kernel<<<grid,blocks>>>(dA,dB,dC,M,N,K);
+
+    cudaMemcpy(C,dC,M*N*sizeof(float),cudaMemcpyDeviceToHost);
+    cudaFree(dA);
+    cudaFree(dB);
+    cudaFree(dC);
+}
 
 # Step 5 - add_bias_kernel (not yet solved)
 # TODO: implement
