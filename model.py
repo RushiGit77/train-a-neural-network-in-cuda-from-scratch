@@ -140,8 +140,28 @@ void launch_matmul(const float* A, const float* B, float* C, int M, int N, int K
     cudaFree(dC);
 }
 
-# Step 5 - add_bias_kernel (not yet solved)
-# TODO: implement
+# Step 5 - add_bias_kernel
+#include <cuda_runtime.h>
+
+__global__ void add_bias_kernel(float* Z, const float* b, int rows, int cols) {
+    // TODO: one thread per element; element i gets b[i % cols]
+    int i = blockDim.x*blockIdx.x + threadIdx.x;
+    int n = cols*rows;
+    if(i<n){
+        int col = i%cols;
+        int row = i%rows;
+        Z[i]+=b[col];
+    }
+    
+}
+
+void launch_add_bias(float* Z, const float* b, int rows, int cols) {
+    // TODO: 256 threads per block over rows * cols elements
+    int n = rows*cols;
+    int threads = 256;
+    int blocks = (n+threads-1)/threads;
+    add_bias_kernel<<<blocks,threads>>>(Z,b,rows,cols);
+}
 
 # Step 6 - relu_kernel (not yet solved)
 # TODO: implement
