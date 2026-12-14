@@ -344,8 +344,19 @@ void free_workspace(Workspace& w) {
     }
 }
 
-# Step 11 - forward_mlp (not yet solved)
-# TODO: implement
+# Step 11 - forward_mlp
+void forward_mlp(const MLP& m, const float* X, int batch, Workspace& w) {
+    // TODO: H = relu(X @ W1 + b1); P = softmax(H @ W2 + b2), using the earlier launchers
+    // Layer 1: H = relu(X @ W1 + b1)
+    launch_matmul(X, m.W1, w.H, batch, m.hidden, m.in_dim);
+    launch_add_bias(w.H, m.b1, batch, m.hidden);
+    launch_relu(w.H, batch * m.hidden);
+
+    // Layer 2: P = softmax(H @ W2 + b2)
+    launch_matmul(w.H, m.W2, w.P, batch, m.out_dim, m.hidden);
+    launch_add_bias(w.P, m.b2, batch, m.out_dim);
+    launch_softmax_rows(w.P, w.P, batch, m.out_dim);
+}
 
 # Step 12 - softmax_ce_grad_kernel (not yet solved)
 # TODO: implement
