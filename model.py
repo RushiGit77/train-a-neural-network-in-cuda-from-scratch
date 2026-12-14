@@ -181,8 +181,35 @@ void launch_relu(float* Z, int n) {
 
 }
 
-# Step 7 - softmax_rows_kernel (not yet solved)
-# TODO: implement
+# Step 7 - softmax_rows_kernel
+#include <cuda_runtime.h>
+
+__global__ void softmax_rows_kernel(const float* logits, float* probs, int rows, int cols) {
+    // TODO: one thread per row: max, sum of exp(z - max), then normalise
+    float m = -FLT_MAX ;
+    int id = blockDim.x*blockIdx.x+threadIdx.x;
+    if(id<rows){
+    for(int i = 0 ; i < cols ; i ++){
+        if(m<logits[id*cols + i]){
+            m = logits[id*cols + i];
+        }
+    }
+    float sum = 0.0f ;
+    for(int i = 0 ; i < cols ; i++){
+        sum+= expf(logits[id*cols + i]-m);
+    }
+    for(int i = 0 ; i < cols ; i++){
+        probs[id*cols + i]=expf(logits[id*cols +i ]-m)/sum;
+    }
+}
+}
+
+void launch_softmax_rows(const float* logits, float* probs, int rows, int cols) {
+    // TODO: 128 threads per block, one thread per row
+    int threads = 128;
+    int blocks = (rows+threads-1)/threads;
+    softmax_rows_kernel<<<blocks,threads>>>(logits,probs,rows,cols);
+}
 
 # Step 8 - cross_entropy_kernel (not yet solved)
 # TODO: implement
