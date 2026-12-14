@@ -302,8 +302,47 @@ void free_mlp(MLP& m) {
     m.W1 = m.b1 = m.W2 = m.b2 = nullptr;
 }
 
-# Step 10 - alloc_workspace (not yet solved)
-# TODO: implement
+# Step 10 - alloc_workspace
+#include <cuda_runtime.h>
+
+struct Workspace {
+    int batch;
+    float *H, *P;                    // forward: hidden activations, probabilities
+    float *dZ2, *dH;                 // backward: gradients w.r.t. logits and hidden
+    float *dW1, *db1, *dW2, *db2;    // parameter gradients
+};
+
+Workspace alloc_workspace(const MLP& m, int batch) {
+    Workspace w = {batch, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+
+    float** bufs[] = {&w.H, &w.dH, &w.P, &w.dZ2, &w.dW1, &w.db1, &w.dW2, &w.db2};
+    size_t sizes[] = {
+        (size_t)batch * m.hidden,      // H
+        (size_t)batch * m.hidden,      // dH
+        (size_t)batch * m.out_dim,     // P
+        (size_t)batch * m.out_dim,     // dZ2
+        (size_t)m.in_dim * m.hidden,   // dW1
+        (size_t)m.hidden,              // db1
+        (size_t)m.hidden * m.out_dim,  // dW2
+        (size_t)m.out_dim              // db2
+    };
+
+    for (int i = 0; i < 8; i++) {
+        size_t bytes = sizes[i] * sizeof(float);
+        report_cuda_error(cudaMalloc(bufs[i], bytes), "cudaMalloc");
+        report_cuda_error(cudaMemset(*bufs[i], 0, bytes), "cudaMemset");
+    }
+    return w;
+}
+
+void free_workspace(Workspace& w) {
+    float** bufs[] = {&w.H, &w.dH, &w.P, &w.dZ2, &w.dW1, &w.db1, &w.dW2, &w.db2};
+
+    for (float** p : bufs) {
+        cudaFree(*p);
+        *p = nullptr;
+    }
+}
 
 # Step 11 - forward_mlp (not yet solved)
 # TODO: implement
