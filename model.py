@@ -256,8 +256,51 @@ float cross_entropy_loss(const float* probs, const int* labels, int rows, int co
     return (hout/rows);
 }
 
-# Step 9 - init_mlp (not yet solved)
-# TODO: implement
+# Step 9 - init_mlp
+#include <cmath>
+#include <vector>
+#include <cuda_runtime.h>
+
+struct MLP {
+    int in_dim, hidden, out_dim;
+    float *W1, *b1, *W2, *b2;   // device pointers
+};
+
+MLP init_mlp(int in_dim, int hidden, int out_dim, unsigned seed) {
+    MLP m = {in_dim, hidden, out_dim, nullptr, nullptr, nullptr, nullptr};
+    // TODO: one generator seeded with `seed`; W1 then W2, (2u - 1) * sqrt(6 / fan_in); zero biases;
+    std::vector<float> hW1(in_dim * hidden);
+    std::vector<float> hb1(hidden,0.0f);
+    std::vector<float> hW2(out_dim * hidden);
+    std::vector<float> hb2(out_dim,0.0f);
+
+    unsigned state = seed;
+    float s1 = sqrtf(6.0f / in_dim);  
+    for (int i = 0; i < in_dim * hidden; i++) {
+        float u = lcg_uniform(&state);
+        hW1[i] = (2.0f * u - 1.0f) * s1;
+    }
+
+    float s2 = sqrtf(6.0f / hidden); 
+    for (int i = 0; i < hidden * out_dim; i++) {
+        float u = lcg_uniform(&state);
+        hW2[i] = (2.0f * u - 1.0f) * s2;
+    }
+    // upload all four with device_upload
+    m.W1 = device_upload(hW1.data(), hW1.size());
+    m.b1 = device_upload(hb1.data(), hb1.size());
+    m.W2 = device_upload(hW2.data(), hW2.size());
+    m.b2 = device_upload(hb2.data(), hb2.size());
+    return m;
+}
+
+void free_mlp(MLP& m) {
+    cudaFree(m.W1);
+    cudaFree(m.b1);
+    cudaFree(m.W2);
+    cudaFree(m.b2);
+    m.W1 = m.b1 = m.W2 = m.b2 = nullptr;
+}
 
 # Step 10 - alloc_workspace (not yet solved)
 # TODO: implement
